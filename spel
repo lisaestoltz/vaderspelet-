@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Väderspelet</title>
+    <!-- Laddar in Tailwind CSS för snabb och responsiv styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Anpassad bakgrund och font */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #e0f2fe; /* Ljusblå himmel */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .game-container {
+            max-width: 500px;
+            width: 100%;
+            background-color: #ffffff;
+            padding: 32px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+        .weather-icon {
+            font-size: 8rem; /* Stor emoji */
+            line-height: 1;
+            margin-bottom: 20px;
+            display: block;
+            animation: bounce 0.5s ease-in-out infinite alternate;
+        }
+        .answer-button {
+            transition: all 0.2s ease;
+        }
+        .answer-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+        @keyframes bounce {
+            from { transform: translateY(0); }
+            to { transform: translateY(-5px); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container" id="game-container">
+        <h1 class="text-4xl font-extrabold text-blue-700 mb-4">Väderspelet 🌍</h1>
+        <p class="text-gray-600 mb-6">Gissa rätt väderfenomen!</p>
+
+        <div id="game-area">
+            <!-- Här visas spelets innehåll: ikoner, frågor och knappar -->
+            
+            <div id="icon-display" class="weather-icon hidden"></div>
+            
+            <p id="description-text" class="text-xl font-medium text-gray-800 mb-8 hidden">
+                <!-- Väderbeskrivningen visas här -->
+            </p>
+
+            <div id="options-container" class="grid grid-cols-1 gap-4 mb-8">
+                <!-- Svarsknapparna fylls på med JavaScript -->
+            </div>
+            
+            <!-- Knappen anropar startGame() direkt, så det är säkert -->
+            <button id="start-button" onclick="startGame()" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-xl shadow-lg transition answer-button">
+                Starta Spelet
+            </button>
+        </div>
+
+        <p id="message-area" class="text-2xl font-semibold mt-6 min-h-[32px]"></p>
+        <p id="score-area" class="text-lg text-gray-500 mt-2">Poäng: 0</p>
+    </div>
+
+    <script>
+        // --- SPELETS DATA ---
+        const weatherData = [
+            { name: "Soligt", icon: "☀️", description: "En varm, klar dag med blå himmel." },
+            { name: "Regnigt", icon: "🌧️", description: "Vattendroppar faller från molnen i ett lugnt tempo." },
+            { name: "Snöigt", icon: "❄️", description: "Vita flingor faller och täcker marken med ett tunt lager." },
+            { name: "Åskväder", icon: "⛈️", description: "Blixtar och dunder skakar himlen, kraftigt regn." },
+            { name: "Molnigt", icon: "☁️", description: "Hela himlen är täckt av grått, men inget regn faller." },
+            { name: "Blåsigt", icon: "💨", description: "Träden rör sig snabbt, det är svårt att gå rakt." },
+            { name: "Dimma", icon: "🌫️", description: "Tjock grå luft gör sikten mycket dålig." },
+            { name: "Hagel", icon: "🧊", description: "Små, hårda isbitar faller från himlen." },
+            { name: "Regnbåge", icon: "🌈", description: "Färgglad båge som uppstår efter ett regn." },
+        ];
+
+        // --- SPELETS TILLSTÅND (STATE) ---
+        let score = 0;
+        let currentQuestion = null;
+        let availableQuestions = [];
+
+        // --- DOM ELEMENT ---
+        let gameArea, iconDisplay, descriptionText, optionsContainer, startButton, scoreArea, messageArea;
+
+        /**
+         * Initierar DOM-element när sidan har laddats.
+         */
+        function initializeDomElements() {
+             gameArea = document.getElementById('game-area');
+             iconDisplay = document.getElementById('icon-display');
+             descriptionText = document.getElementById('description-text');
+             optionsContainer = document.getElementById('options-container');
+             startButton = document.getElementById('start-button');
+             scoreArea = document.getElementById('score-area');
+             messageArea = document.getElementById('message-area');
+             // Lägg till en säkerhetskontroll om element saknas
+             if (!startButton) {
+                console.error("Kunde inte hitta start-knappen. Spelet kan inte initieras.");
+             }
+        }
+
+
+        /**
+         * Startar spelet och nollställer poängen.
+         */
+        function startGame() {
+            // Kontrollera om DOM-elementen är initialiserade
+            if (!startButton) {
+                 initializeDomElements();
+            }
+
+            score = 0;
+            scoreArea.textContent = 'Poäng: 0';
+            messageArea.textContent = '';
+            
+            // Kopierar alla frågor för att kunna ta bort dem som har använts
+            availableQuestions = [...weatherData];
+
+            startButton.classList.add('hidden');
+            iconDisplay.classList.remove('hidden');
+            descriptionText.classList.remove('hidden');
+
+            loadQuestion();
+        }
+
+        /**
+         * Laddar nästa fråga och dess svarsalternativ.
+         */
+        function loadQuestion() {
+            if (availableQuestions.length === 0) {
+                return gameOver();
+            }
+
+            // Väljer en slumpmässig fråga från de tillgängliga
+            const randomIndex = Math.floor(Math.random() * availableQuestions.length);
+            currentQuestion = availableQuestions[randomIndex];
+            
+            // Tar bort frågan från listan över tillgängliga frågor
+            availableQuestions.splice(randomIndex, 1); 
+
+            // Uppdaterar DOM
+            iconDisplay.textContent = currentQuestion.icon;
+            descriptionText.textContent = currentQuestion.description;
+            optionsContainer.innerHTML = '';
+            messageArea.textContent = ''; // Rensa meddelandet
+
+            // Skapar svarsalternativ
+            const correctName = currentQuestion.name;
+            let options = [correctName];
+
+            // Lägger till 3 slumpmässiga felaktiga alternativ
+            const wrongAnswers = weatherData
+                .filter(w => w.name !== correctName)
+                .sort(() => 0.5 - Math.random()) // Slumpa
+                .slice(0, 3) // Välj de 3 första
+                .map(w => w.name);
+            
+            options = options.concat(wrongAnswers);
+            
+            // Slumpar ordningen på alternativen
+            options.sort(() => 0.5 - Math.random());
+
+            options.forEach(option => {
+                const button = document.createElement('button');
+                button.textContent = option;
+                button.classList.add('answer-button', 'bg-blue-500', 'hover:bg-blue-600', 'text-white', 'font-semibold', 'py-3', 'px-4', 'rounded-xl', 'shadow-md');
+                button.onclick = () => checkAnswer(option);
+                optionsContainer.appendChild(button);
+            });
+        }
+
+        /**
+         * Kontrollerar om det valda svaret är korrekt.
+         * @param {string} selectedOption - Det användaren valde.
+         */
+        function checkAnswer(selectedOption) {
+            // Inaktiverar alla knappar under kontrollen
+            Array.from(optionsContainer.children).forEach(btn => btn.disabled = true);
+            
+            if (selectedOption === currentQuestion.name) {
+                score += 1;
+                messageArea.textContent = 'Rätt! ✅';
+                messageArea.classList.remove('text-red-500');
+                messageArea.classList.add('text-green-500');
+            } else {
+                messageArea.textContent = `Fel! Rätt svar var: ${currentQuestion.name} ❌`;
+                messageArea.classList.remove('text-green-500');
+                messageArea.classList.add('text-red-500');
+            }
+
+            scoreArea.textContent = `Poäng: ${score}`;
+
+            // Lägger till en liten fördröjning innan nästa fråga laddas
+            setTimeout(loadQuestion, 1500); 
+        }
+
+        /**
+         * Avslutar spelet och visar slutresultatet.
+         */
+        function gameOver() {
+            iconDisplay.classList.add('hidden');
+            descriptionText.classList.add('hidden');
+            optionsContainer.innerHTML = '';
+
+            messageArea.textContent = `Spelet slut! Din slutpoäng är: ${score} av ${weatherData.length}.`;
+            messageArea.classList.remove('text-green-500', 'text-red-500');
+            messageArea.classList.add('text-blue-700');
+
+            startButton.textContent = 'Spela Igen';
+            startButton.classList.remove('hidden');
+        }
+
+        // Initierar DOM-elementen när fönstret laddats
+        window.onload = initializeDomElements;
+
+    </script>
+</body>
+</html>
